@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fast Track — Delivery Verification Dashboard · Case Study</title>
+<meta name="description" content="Case study: reverse-engineered a national carrier's private API and built one dashboard that replaced a four-tool workflow — 1,500 parcels a day verified by a 5–7 person team.">
+<meta name="theme-color" content="#0c0c0e">
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="%23f4f4f4"/><text x="32" y="43" font-family="Arial,sans-serif" font-size="30" font-weight="600" text-anchor="middle" fill="%230c0c0e">tj</text></svg>'>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,300&family=JetBrains+Mono:wght@400;500&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0c0c0e;
+    --panel: #141416;
+    --ink: #f3f1ec;
+    --ink-soft: #c2beb5;
+    --ink-mute: #7d7a72;
+    --line: #29282b;
+    --line-soft: #201f22;
+    --orange: #f0541f;
+    --amber: #e0a44c;
+    --teal: #3f9f96;
+    --green: #5fbf87;
+  }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Inter Tight', -apple-system, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    background-image:
+      radial-gradient(ellipse 900px 500px at 85% -5%, rgba(240, 84, 31, 0.14), transparent 60%),
+      radial-gradient(ellipse 800px 500px at 0% 25%, rgba(63, 159, 150, 0.13), transparent 60%),
+      radial-gradient(ellipse 900px 600px at 60% 108%, rgba(42, 77, 69, 0.20), transparent 62%);
+    background-attachment: fixed;
+  }
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
+    opacity: 0.05; pointer-events: none; z-index: 9999;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 0 24px; }
+
+  /* ─── Header ─── */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(8px);
+    background: rgba(12, 12, 14, 0.8);
+    border-bottom: 1px solid var(--line);
+  }
+  .header-in { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-mute); text-decoration: none; }
+  .brand b { width: 26px; height: 26px; background: var(--ink); color: var(--bg); border-radius: 7px; display: flex; align-items: center; justify-content: center; font-family: 'Inter Tight'; font-weight: 600; font-size: 13px; }
+  .header-cta { font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink); text-decoration: none; border: 1px solid var(--line); border-radius: 100px; padding: 8px 16px; transition: border-color 0.2s, background 0.2s; }
+  .header-cta:hover { border-color: var(--orange); background: rgba(240,84,31,0.08); }
+
+  /* ─── Hero ─── */
+  .hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+  .hero::before {
+    content: ''; position: absolute; inset: -20%;
+    background:
+      radial-gradient(ellipse 46% 42% at 74% 30%, rgba(240, 84, 31, 0.5), transparent 62%),
+      radial-gradient(ellipse 42% 40% at 60% 55%, rgba(224, 164, 76, 0.28), transparent 60%),
+      radial-gradient(ellipse 55% 50% at 20% 88%, rgba(63, 159, 150, 0.42), transparent 62%),
+      radial-gradient(ellipse 40% 40% at 42% 108%, rgba(42, 77, 69, 0.4), transparent 60%);
+    filter: blur(52px);
+    pointer-events: none;
+    animation: drift 22s ease-in-out infinite alternate;
+  }
+  @keyframes drift { to { transform: translate3d(-14px, 10px, 0) scale(1.06); } }
+  .hero-in { position: relative; z-index: 1; padding: 88px 0 76px; display: grid; grid-template-columns: 1fr 320px; gap: 52px; align-items: center; }
+  .hero-photo { position: relative; }
+  .hero-photo img {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    object-position: 34% 40%;
+    border-radius: 50%;
+    border: 1px solid rgba(240, 84, 31, 0.4);
+    box-shadow: 0 0 0 6px rgba(240, 84, 31, 0.06), 0 0 60px 4px rgba(240, 84, 31, 0.14);
+    filter: saturate(0.9) contrast(1.05) brightness(0.96);
+    display: block;
+  }
+  .hero-photo .tagcap { margin-top: 18px; font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--ink-mute); display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+  .hero-photo .tagcap b { color: var(--orange); font-weight: 500; }
+  .eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--orange); margin-bottom: 26px; display: flex; align-items: center; gap: 12px; }
+  .eyebrow::before { content: ''; width: 30px; height: 1px; background: var(--orange); }
+  h1 { font-family: 'Fraunces', serif; font-weight: 300; font-size: clamp(42px, 7.5vw, 82px); line-height: 0.98; letter-spacing: -0.03em; margin-bottom: 26px; }
+  h1 em { font-style: italic; color: var(--orange); }
+  .hero-deck { font-family: 'Fraunces', serif; font-size: 20px; line-height: 1.45; color: var(--ink-soft); max-width: 640px; }
+  .hero-meta { margin-top: 48px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 28px; padding-top: 28px; border-top: 1px solid var(--line); }
+  .hm .k { font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.13em; color: var(--ink-mute); margin-bottom: 7px; }
+  .hm .v { font-family: 'Fraunces', serif; font-size: 17px; }
+
+  /* ─── Sections ─── */
+  section.blk { padding: 84px 0; border-bottom: 1px solid var(--line); }
+  .lbl { font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--orange); margin-bottom: 14px; }
+  .h2 { font-family: 'Fraunces', serif; font-weight: 400; font-size: clamp(28px, 4.5vw, 44px); line-height: 1.08; letter-spacing: -0.02em; margin-bottom: 18px; }
+  .h2 em { font-style: italic; color: var(--orange); }
+  .deck { font-family: 'Fraunces', serif; font-size: 18px; color: var(--ink-soft); max-width: 640px; margin-bottom: 40px; }
+  p.body { color: var(--ink-soft); max-width: 640px; margin-bottom: 16px; }
+  p.body strong { color: var(--ink); font-weight: 500; }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .cap { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--ink-mute); margin-top: 14px; letter-spacing: 0.04em; }
+
+  /* ─── Problem: 4 tools ─── */
+  .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 8px 0 4px; }
+  .tool { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px 16px; position: relative; }
+  .tool .tn { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--ink-mute); margin-bottom: 10px; }
+  .tool .th { font-family: 'Fraunces', serif; font-size: 17px; margin-bottom: 4px; }
+  .tool .td { font-size: 12px; color: var(--ink-mute); }
+  .merge-arrow { text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--orange); margin: 22px 0; letter-spacing: 0.1em; }
+  .one-box { background: linear-gradient(120deg, rgba(240,84,31,0.14), rgba(63,159,150,0.12)); border: 1px solid var(--orange); border-radius: 10px; padding: 22px; text-align: center; }
+  .one-box .oh { font-family: 'Fraunces', serif; font-size: 22px; }
+  .one-box .osub { font-size: 13px; color: var(--ink-soft); margin-top: 4px; }
+
+  /* ─── API interception asset ─── */
+  .devtools { border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #101012; }
+  .dt-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #17171a; }
+  .dt-bar i { width: 10px; height: 10px; border-radius: 50%; }
+  .dt-tabs { margin-left: 16px; display: flex; gap: 16px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--ink-mute); }
+  .dt-tabs .act { color: var(--ink); border-bottom: 1.5px solid var(--orange); padding-bottom: 8px; margin-bottom: -11px; }
+  .dt-body { display: grid; grid-template-columns: 1.1fr 1fr; min-height: 220px; }
+  .dt-net { border-right: 1px solid var(--line); font-family: 'JetBrains Mono', monospace; font-size: 10.5px; }
+  .net-row { display: grid; grid-template-columns: 1fr 42px 54px; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--line-soft); color: var(--ink-soft); opacity: 0; transform: translateX(-8px); transition: opacity 0.4s, transform 0.4s; white-space: nowrap; overflow: hidden; }
+  .net-row.on { opacity: 1; transform: none; }
+  .net-row .m { color: var(--teal); }
+  .net-row .s { color: var(--green); }
+  .net-row.sel { background: rgba(240,84,31,0.1); }
+  .net-row .u { overflow: hidden; text-overflow: ellipsis; }
+  .dt-json { padding: 14px 16px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; line-height: 1.7; overflow: hidden; }
+  .dt-json .k { color: var(--teal); }
+  .dt-json .v { color: var(--amber); }
+  .dt-json .c { color: var(--ink-mute); }
+  .dt-json .hl { color: var(--orange); }
+
+  /* ─── Tunnel (how it works) ─── */
+  .tunnel { position: relative; margin-top: 20px; padding-left: 30px; }
+  .tunnel::before { content: ''; position: absolute; left: 8px; top: 6px; bottom: 6px; width: 2px; background: linear-gradient(var(--orange), var(--amber), var(--teal)); border-radius: 2px; }
+  .tstep { position: relative; padding: 0 0 34px 22px; opacity: 0; transform: translateY(14px); transition: opacity 0.6s ease, transform 0.6s ease; }
+  .tstep.on { opacity: 1; transform: none; }
+  .tstep::before { content: ''; position: absolute; left: -30px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); border: 2px solid var(--orange); }
+  .tstep.done::before { background: var(--orange); }
+  .tstep .tk { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--ink-mute); letter-spacing: 0.08em; }
+  .tstep .tt { font-family: 'Fraunces', serif; font-size: 20px; margin: 3px 0 6px; }
+  .tstep .tb { font-size: 13.5px; color: var(--ink-soft); max-width: 560px; }
+  .tstep .tb code { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--amber); background: rgba(224,164,76,0.1); padding: 1px 6px; border-radius: 4px; }
+
+  /* ─── Mind map ─── */
+  .mm { border-radius: 10px; border: 1px solid var(--line); background: var(--panel); padding: 18px; }
+  .mm svg { width: 100%; height: auto; display: block; }
+  .mm-line { stroke: #34333700; stroke: #343337; stroke-width: 1; }
+  .mm-line.o { stroke: var(--orange); stroke-opacity: 0.5; }
+  .mm-node { fill: #1c1c1f; stroke: #34333a; stroke-width: 1; }
+  .mm-node.core { fill: var(--orange); stroke: none; }
+  .mm-t { font-family: 'Inter Tight', sans-serif; font-size: 11.5px; fill: var(--ink); }
+  .mm-t.core { fill: #0c0c0e; font-weight: 600; font-family: 'Fraunces', serif; font-size: 13px; }
+  .mm-c { font-family: 'JetBrains Mono', monospace; font-size: 8px; fill: var(--ink-mute); letter-spacing: 0.03em; }
+
+  /* ─── Dashboard mock ─── */
+  .dash { border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #101012; }
+  .dash-top { display: flex; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); background: #16161a; align-items: center; }
+  .dash-top .srch { flex: 1; background: #1d1d20; border: 1px solid var(--line); border-radius: 7px; padding: 7px 11px; font-size: 11.5px; color: var(--ink-mute); }
+  .dash-top .fil { font-size: 11px; color: var(--ink-soft); border: 1px solid var(--line); border-radius: 7px; padding: 7px 11px; }
+  .dash-h, .dash-r { display: grid; grid-template-columns: 108px 1fr 152px 72px 70px; gap: 12px; align-items: center; padding: 9px 14px; }
+  .dash-h { font-family: 'JetBrains Mono', monospace; font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-mute); border-bottom: 1px solid var(--line); }
+  .dash-r { border-bottom: 1px solid var(--line-soft); font-size: 12px; animation: rowIn 0.4s ease; }
+  @keyframes rowIn { from { opacity: 0; transform: translateY(-5px); } }
+  .dash-r .trk { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--ink-soft); }
+  .dash-r .addr { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pill2 { font-size: 9.5px; padding: 3px 8px; border-radius: 5px; white-space: nowrap; font-family: 'JetBrains Mono', monospace; }
+  .st-cl { background: rgba(95,191,135,0.14); color: var(--green); }
+  .st-os { background: rgba(224,164,76,0.14); color: var(--amber); }
+  .st-rd { background: rgba(90,150,255,0.14); color: #7fb0ff; }
+  .vf-yes { color: var(--green); }
+  .vf-no { color: var(--ink-mute); }
+  .pod { width: 22px; height: 22px; border-radius: 4px; background: linear-gradient(135deg, #2a2a2e, #1a1a1e); border: 1px solid var(--line); display: inline-block; position: relative; }
+  .pod::after { content: '📷'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; filter: grayscale(0.5); }
+
+  /* ─── Stats ─── */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 22px 18px; }
+  .stat .n { font-family: 'Fraunces', serif; font-size: 34px; font-weight: 500; letter-spacing: -0.02em; line-height: 1; }
+  .stat .n em { font-style: normal; color: var(--orange); }
+  .stat .l { font-size: 12px; color: var(--ink-mute); margin-top: 8px; line-height: 1.45; }
+
+  /* ─── Stack ─── */
+  .tags { display: flex; flex-wrap: wrap; gap: 9px; }
+  .tags span { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; padding: 6px 13px; border: 1px solid var(--line); border-radius: 100px; color: var(--ink-soft); background: var(--panel); }
+
+  /* ─── Builder + CTA ─── */
+  .builder { display: grid; grid-template-columns: 78px 1fr; gap: 22px; align-items: center; }
+  .builder img { width: 78px; height: 96px; object-fit: cover; object-position: 30% 55%; border-radius: 10px; border: 1px solid var(--line); filter: saturate(0.85) brightness(0.9); }
+  .builder p { font-size: 13.5px; color: var(--ink-soft); max-width: 520px; }
+  .builder a { color: var(--ink); }
+  .cta { text-align: center; padding: 80px 0; }
+  .cta h2 { font-family: 'Fraunces', serif; font-weight: 300; font-size: clamp(30px, 5vw, 56px); letter-spacing: -0.02em; margin-bottom: 26px; }
+  .cta h2 em { font-style: italic; color: var(--orange); }
+  .btn { display: inline-flex; align-items: center; gap: 9px; background: var(--orange); color: #fff; border-radius: 100px; padding: 14px 26px; font-family: 'JetBrains Mono', monospace; font-size: 13px; text-decoration: none; transition: background 0.2s; }
+  .btn:hover { background: #ff6a38; }
+  footer { border-top: 1px solid var(--line); padding: 26px 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-mute); }
+  .foot-in { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  footer a { color: var(--ink-soft); text-decoration: none; }
+  footer a:hover { color: var(--ink); }
+
+  /* Reveal */
+  .rv { opacity: 0; transform: translateY(16px); transition: opacity 0.7s ease, transform 0.7s ease; }
+  .rv.on { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rv, .tstep, .net-row { opacity: 1; transform: none; transition: none; }
+    .hero::before { animation: none; }
+  }
+
+  @media (max-width: 720px) {
+    .hero-in { grid-template-columns: 1fr; gap: 32px; }
+    .hero-photo { max-width: 220px; }
+    .tools { grid-template-columns: 1fr 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .dt-body { grid-template-columns: 1fr; }
+    .dt-net { border-right: none; border-bottom: 1px solid var(--line); }
+    .dash-h, .dash-r { grid-template-columns: 1fr 150px 60px; }
+    .dash-h span:nth-child(1), .dash-r .trk { display: none; }
+    .dash-h span:nth-child(4), .dash-r .pod-cell { display: none; }
+    .builder { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap header-in">
+    <a class="brand" href="#"><b>tj</b> Case Study — Fast Track</a>
+    <a class="header-cta" href="mailto:tajammuliqbal2010@gmail.com">Work with me</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap hero-in">
+    <div class="hero-text">
+      <div class="eyebrow">Full-Stack · API Reverse-Engineering · 2026</div>
+      <h1>One dashboard<br>for <em>1,500 parcels</em><br>a day.</h1>
+      <p class="hero-deck">A US delivery partner had 5–7 staff verifying deliveries across four disconnected tools. Their carrier had no public API — so I reverse-engineered the private one and built the single screen that replaced the whole workflow.</p>
+      <div class="hero-meta">
+        <div class="hm"><div class="k">Client</div><div class="v">US delivery partner, CT</div></div>
+        <div class="hm"><div class="k">Role</div><div class="v">End-to-end consultant</div></div>
+        <div class="hm"><div class="k">Build</div><div class="v">Node · Postgres · React</div></div>
+        <div class="hm"><div class="k">Outcome</div><div class="v">4 tools → 1</div></div>
+      </div>
+    </div>
+    <div class="hero-photo">
+      <img src="tajammul.jpg" alt="Tajammul Iqbal">
+      <div class="tagcap"><span>Tajammul Iqbal</span><b>the builder</b></div>
+    </div>
+  </div>
+</section>
+
+<!-- Problem -->
+<section class="blk">
+  <div class="wrap rv">
+    <div class="lbl">The Problem</div>
+    <div class="h2">Four tabs, <em>1,500 parcels</em>, all day.</div>
+    <p class="body">Every parcel had to be cross-checked by hand across four separate tools. A team of five to seven "trackers" did nothing else — copy, paste, tab, repeat — for the whole shift.</p>
+    <div class="tools">
+      <div class="tool"><div class="tn">TOOL 01</div><div class="th">Carrier portal</div><div class="td">live status, no export, wiped after dispatch</div></div>
+      <div class="tool"><div class="tn">TOOL 02</div><div class="th">Driver Excels</div><div class="td">route sheets, one file per driver</div></div>
+      <div class="tool"><div class="tn">TOOL 03</div><div class="th">Google Maps</div><div class="td">address &amp; GPS cross-check</div></div>
+      <div class="tool"><div class="tn">TOOL 04</div><div class="th">Messaging app</div><div class="td">customer contact, one at a time</div></div>
+    </div>
+    <div class="merge-arrow">↓ &nbsp; collapsed into &nbsp; ↓</div>
+    <div class="one-box"><div class="oh">One dashboard</div><div class="osub">status, GPS, proof-of-delivery photo and one-click contact — every parcel, one row.</div></div>
+  </div>
+</section>
+
+<!-- API reverse-engineering -->
+<section class="blk">
+  <div class="wrap rv">
+    <div class="lbl">The Hard Part</div>
+    <div class="h2">The carrier had <em>no public API.</em></div>
+    <p class="body">So I opened the carrier portal, watched the network traffic it made to its own backend, and reverse-engineered the private API from scratch — the OAuth2/PKCE auth flow, the endpoints, and the <strong>complete 79-field package object</strong> behind every parcel.</p>
+    <div class="devtools" id="devtools">
+      <div class="dt-bar">
+        <i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>
+        <div class="dt-tabs"><span>Elements</span><span>Console</span><span class="act">Network</span><span>Sources</span></div>
+      </div>
+      <div class="dt-body">
+        <div class="dt-net" id="net">
+          <div class="net-row"><span class="u"><span class="m">POST</span> /oauth/token</span><span class="s">200</span><span>412ms</span></div>
+          <div class="net-row sel"><span class="u"><span class="m">GET</span> /package/{id}</span><span class="s">200</span><span>88ms</span></div>
+          <div class="net-row"><span class="u"><span class="m">GET</span> /route/manifest</span><span class="s">200</span><span>231ms</span></div>
+          <div class="net-row"><span class="u"><span class="m">GET</span> /pod/image/{id}</span><span class="s">200</span><span>140ms</span></div>
+          <div class="net-row"><span class="u"><span class="m">POST</span> /token/refresh</span><span class="s">200</span><span>96ms</span></div>
+          <div class="net-row"><span class="u"><span class="m">GET</span> /package/{id}/gps</span><span class="s">200</span><span>73ms</span></div>
+        </div>
+        <div class="dt-json">
+          <span class="c">// package object — 79 fields</span><br>
+          {<br>
+          &nbsp;&nbsp;<span class="k">"trackingId"</span>: <span class="v">"1Z7F4A21..."</span>,<br>
+          &nbsp;&nbsp;<span class="k">"status"</span>: <span class="hl">"CONSIGNMENT_LEFT"</span>,<br>
+          &nbsp;&nbsp;<span class="k">"gps"</span>: { <span class="k">"lat"</span>: <span class="v">41.76</span>, <span class="k">"lng"</span>: <span class="v">-72.67</span> },<br>
+          &nbsp;&nbsp;<span class="k">"podImageUrl"</span>: <span class="v">"https://…/pod.jpg"</span>,<br>
+          &nbsp;&nbsp;<span class="k">"deliveredAt"</span>: <span class="v">"2026-…T14:22Z"</span>,<br>
+          &nbsp;&nbsp;<span class="c">// …74 more fields</span><br>
+          }
+        </div>
+      </div>
+    </div>
+    <div class="cap">Live network interception — auth flow, 4 endpoints and the 79-field schema, mapped by hand.</div>
+  </div>
+</section>
+
+<!-- Tunnel: how it works -->
+<section class="blk">
+  <div class="wrap rv">
+    <div class="lbl">How It Works</div>
+    <div class="h2">From morning upload to <em>verified.</em></div>
+    <div class="deck">The whole journey of one parcel through the system — the tracker only ever touches the last step.</div>
+    <div class="tunnel" id="tunnel">
+      <div class="tstep"><div class="tk">06:30 · MORNING</div><div class="tt">Route files uploaded</div><div class="tb">Trackers drop each driver&rsquo;s Excel route sheet into the dashboard. Parsed and stored in Postgres before the carrier portal wipes the manifest at dispatch.</div></div>
+      <div class="tstep"><div class="tk">AUTOMATIC</div><div class="tt">Joined on barcode</div><div class="tb">The backend joins driver sheets to carrier data on the tracking barcode — one clean record per parcel, no manual matching.</div></div>
+      <div class="tstep"><div class="tk">EVERY 30s</div><div class="tt">Live API poll</div><div class="tb">A <code>node-cron</code> poller hits the reverse-engineered API on a rolling token, pulling live status, GPS and the proof-of-delivery photo URL for every open parcel.</div></div>
+      <div class="tstep"><div class="tk">ON DELIVERY</div><div class="tt">Row goes green</div><div class="tb">When the carrier marks a parcel delivered, the row fills in: status, GPS pin, POD photo thumbnail — all inline, no tab switching.</div></div>
+      <div class="tstep done"><div class="tk">TRACKER</div><div class="tt">One-click verify</div><div class="tb">The tracker glances at the row, confirms the delivery, and clicks contact if something&rsquo;s off. 1,500 parcels a day, one screen.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Mind map -->
+<section class="blk">
+  <div class="wrap rv">
+    <div class="lbl">The System</div>
+    <div class="h2">Architecture, <em>mapped.</em></div>
+    <div class="mm">
+      <svg viewBox="0 0 720 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Fast Track architecture mind map">
+        <path class="mm-line" d="M360 170 L150 70"/><path class="mm-line" d="M360 170 L150 170"/><path class="mm-line" d="M360 170 L150 270"/>
+        <path class="mm-line o" d="M360 170 L570 70"/><path class="mm-line o" d="M360 170 L570 170"/><path class="mm-line" d="M360 170 L570 270"/>
+        <rect class="mm-node core" x="308" y="146" width="104" height="48" rx="24"/>
+        <text class="mm-t core" x="360" y="174" text-anchor="middle">Dashboard</text>
+        <rect class="mm-node" x="24" y="48" width="230" height="44" rx="11"/><text class="mm-t" x="42" y="66">Excel route upload</text><text class="mm-c" x="42" y="80">csv-parse · stored before wipe</text>
+        <rect class="mm-node" x="24" y="148" width="230" height="44" rx="11"/><text class="mm-t" x="42" y="166">Join on barcode</text><text class="mm-c" x="42" y="180">one clean record per parcel</text>
+        <rect class="mm-node" x="24" y="248" width="230" height="44" rx="11"/><text class="mm-t" x="42" y="266">JWT auth · trackers</text><text class="mm-c" x="42" y="280">bcrypt · multi-user login</text>
+        <rect class="mm-node" x="466" y="48" width="230" height="44" rx="11"/><text class="mm-t" x="484" y="66">node-cron poller</text><text class="mm-c" x="484" y="80">reverse-engineered API · every 30s</text>
+        <rect class="mm-node" x="466" y="148" width="230" height="44" rx="11"/><text class="mm-t" x="484" y="166">Status · GPS · POD photo</text><text class="mm-c" x="484" y="180">79-field object · OAuth2/PKCE</text>
+        <rect class="mm-node" x="466" y="248" width="230" height="44" rx="11"/><text class="mm-t" x="484" y="266">React verify UI</text><text class="mm-c" x="484" y="280">inline maps · one-click contact</text>
+      </svg>
+    </div>
+    <div class="cap">Node.js/Express + PostgreSQL backend · React 18 + Vite frontend · deployed on Railway.</div>
+  </div>
+</section>
+
+<!-- Dashboard mock -->
+<section class="blk">
+  <div class="wrap rv">
+    <div class="lbl">The Dashboard</div>
+    <div class="h2">Every parcel, <em>one row.</em></div>
+    <div class="deck">Status, GPS, proof-of-delivery photo and one-click contact — the four tools, collapsed into a single verifiable line.</div>
+    <div class="dash">
+      <div class="dash-top">
+        <div class="srch">🔍 Search tracking, address or driver…</div>
+        <div class="fil">Route ▾</div>
+        <div class="fil">Status ▾</div>
+      </div>
+      <div class="dash-h"><span>Tracking</span><span>Delivery address</span><span>Status</span><span>POD · GPS</span><span>Verify</span></div>
+      <div id="dash-rows"></div>
+    </div>
+    <div class="cap">Recreation of the tracker dashboard — addresses simulated; columns and workflow mirror the deployed tool.</div>
+  </div>
+</section>
+
+<!-- Stats -->
+<section class="blk">
+  <div class="wrap rv">
+    <div class="lbl">The Numbers</div>
+    <div class="stats">
+      <div class="stat"><div class="n">1,500</div><div class="l">parcels verified per day, one screen</div></div>
+      <div class="stat"><div class="n">79</div><div class="l">API fields mapped from scratch</div></div>
+      <div class="stat"><div class="n"><em>4→1</em></div><div class="l">tools collapsed into one dashboard</div></div>
+      <div class="stat"><div class="n">5–7</div><div class="l">staff freed from copy-paste work</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Stack + builder -->
+<section class="blk">
+  <div class="wrap rv">
+    <div class="lbl">Stack</div>
+    <div class="tags" style="margin-bottom:44px">
+      <span>Node.js</span><span>Express</span><span>PostgreSQL</span><span>React 18</span><span>Vite</span><span>Tailwind</span><span>OAuth2 / PKCE</span><span>node-cron</span><span>JWT · bcrypt</span><span>Railway</span>
+    </div>
+    <div class="builder">
+      <img src="tajammul.jpg" alt="Tajammul Iqbal">
+      <p>Built by <strong>Tajammul Iqbal</strong> — AI &amp; automation engineer and full-stack developer. Discovery, API reverse-engineering, backend, frontend and deploy, end to end. <a href="https://dodo-2003.github.io/portfolio/" target="_blank" rel="noopener">See all work →</a></p>
+    </div>
+  </div>
+</section>
+
+<div class="cta wrap">
+  <h2>Got a workflow buried in <em>four tabs?</em></h2>
+  <a class="btn" href="mailto:tajammuliqbal2010@gmail.com">✉ tajammuliqbal2010@gmail.com</a>
+</div>
+
+<footer>
+  <div class="wrap foot-in">
+    <span>Tajammul Iqbal — 2026</span>
+    <a href="https://dodo-2003.github.io/portfolio/" target="_blank" rel="noopener">Full portfolio →</a>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (!e.isIntersecting) return;
+      const el = e.target;
+      el.classList.add('on');
+      if (el.querySelector('#net')) {
+        el.querySelectorAll('.net-row').forEach((r, i) => setTimeout(() => r.classList.add('on'), rm ? 0 : 150 + i * 130));
+      }
+      if (el.querySelector('#tunnel')) {
+        el.querySelectorAll('.tstep').forEach((s, i) => setTimeout(() => s.classList.add('on'), rm ? 0 : 120 + i * 260));
+      }
+      io.unobserve(el);
+    });
+  }, { threshold: 0.12 });
+  document.querySelectorAll('.rv').forEach(el => io.observe(el));
+
+  /* Dashboard rows */
+  const rows = document.getElementById('dash-rows');
+  if (rows) {
+    const data = [
+      ['1Z7F4A21', '221 Cider Brook Rd, Avon CT', 'CONSIGNMENT LEFT', 'st-cl', 'CL', 1],
+      ['1Z7F4B08', '54 Maple Ave, Bloomfield CT', 'OUT FOR DELIVERY', 'st-os', 'OS', 0],
+      ['1Z7F4C55', '9 Elm St, West Hartford CT', 'CONSIGNMENT LEFT', 'st-cl', 'CL', 1],
+      ['1Z7F4D12', '77 Farmington Ave, Hartford CT', 'READY FOR DISPATCH', 'st-rd', 'RD', 0],
+      ['1Z7F4E90', '312 Main St, Manchester CT', 'CONSIGNMENT LEFT', 'st-cl', 'CL', 1],
+      ['1Z7F4F33', '18 Oak Ln, Glastonbury CT', 'OUT FOR DELIVERY', 'st-os', 'OS', 0],
+      ['1Z7F4G74', '5 Birch Rd, Simsbury CT', 'CONSIGNMENT LEFT', 'st-cl', 'CL', 1],
+    ];
+    let i = 0, delivered = 0;
+    function render() {
+      const d = data[i % data.length]; i++;
+      if (d[5]) delivered++;
+      const podGps = d[5]
+        ? '<span class="pod"></span> <span class="pill2 st-cl" style="margin-left:4px">GPS</span>'
+        : '<span style="color:#55545a">—</span>';
+      const vf = d[5] ? '<span class="vf-yes">✓ done</span>' : '<span class="vf-no">pending</span>';
+      const row = document.createElement('div');
+      row.className = 'dash-r';
+      row.innerHTML = '<span class="trk">' + d[0] + '</span>' +
+        '<span class="addr">' + d[1] + '</span>' +
+        '<span><span class="pill2 ' + d[3] + '">' + d[2] + '</span></span>' +
+        '<span class="pod-cell">' + podGps + '</span>' +
+        '<span>' + vf + '</span>';
+      rows.prepend(row);
+      while (rows.children.length > 7) rows.removeChild(rows.lastChild);
+    }
+    for (let k = 0; k < 7; k++) render();
+    if (!rm) {
+      let running = false;
+      setInterval(() => { if (running && !document.hidden) render(); }, 2400);
+      new IntersectionObserver(es => es.forEach(e => { running = e.isIntersecting; }), { threshold: 0.1 })
+        .observe(rows.closest('.dash'));
+    }
+  }
+})();
+</script>
+</body>
+</html>
